@@ -2,12 +2,15 @@
 #include <hardware/regs/intctrl.h>
 #include <stdio.h>
 #include <pico/stdlib.h>
+#include "FreeRTOS.h"
+#include <queue.h>
 
 static struct can2040 cbus;
+QueueHandle_t receiver;
 
 static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg)
 {
-    printf("ID %d: Receieved Message", msg->id);
+   xQueueSend(receiver, msg, portMAX_DELAY);
 }
 
 static void PIOx_IRQHandler(void)
