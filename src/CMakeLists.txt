@@ -77,5 +77,5 @@ pico_add_extra_outputs(rtos_tx.c)
 find_program(OPENOCD openocd)
 find_program(PICOTOOL picotool)
 
-add_custom_target(flash_rx ${PICOTOOL} load -f $<TARGET_FILE:rtos_rx.c> DEPENDS rtos_tx.c)
+add_custom_target(flash_tx ${PICOTOOL} load -f $<TARGET_FILE:rtos_tx.c> DEPENDS rtos_tx.c)
 add_custom_target(openocd_flash_tx ${OPENOCD} -s ${OPENOCD_PATH} -f interface/cmsis-dap.cfg -f target/rp2040.cfg -c 'adapter speed 5000' -c program "$<TARGET_FILE:rtos_tx.c>" verify reset exit' DEPENDS rtos_tx.c)

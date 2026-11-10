@@ -1,21 +1,32 @@
-#include <can2040.h>
-#include <hardware/regs/intctrl.h>
-#include <stdio.h>
-#include <pico/stdlib.h>
-#include "FreeRTOS.h"
-#include <queue.h>
+#include <can.h>
+
+QueueHandle_t receiver = NULL;   // the one definition; can.h has the extern declaration
 
 static struct can2040 cbus;
-QueueHandle_t receiver;
+static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg);
+static void PIOx_IRQHandler(void);
 
 static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg)
 {
-   xQueueSend(receiver, msg, portMAX_DELAY);
+    // Ignore TX and ERR notifications, and skip if no queue was created
+    if (notify == CAN2040_NOTIFY_RX && receiver != NULL) {
+        BaseType_t woken = pdFALSE;
+        xQueueSendFromISR(receiver, msg, &woken);
+        
+        //switch back to rx task if it unblocked xQueueReceive
+        portYIELD_FROM_ISR(woken); 
+    }
 }
 
 static void PIOx_IRQHandler(void)
 {
     can2040_pio_irq_handler(&cbus);
+}
+
+void can_send(struct can2040_msg *msg) {
+    if (can2040_check_transmit(&cbus) != 0) {
+        can2040_transmit(&cbus, msg);
+    }
 }
 
 void canbus_setup(void)

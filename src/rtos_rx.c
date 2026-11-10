@@ -10,7 +10,7 @@
 #include "task.h"
 #include "can2040.h"
 #include <queue.h>
-#include "can.c"
+#include "can.h"
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
@@ -18,9 +18,7 @@
 
 int count = 0;
 bool on = false;
-extern QueueHandle_t receiver;
 struct can2040_msg msg;
-
 
 #define MAIN_TASK_PRIORITY      ( tskIDLE_PRIORITY + 1UL )
 #define BLINK_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2UL )
@@ -38,25 +36,24 @@ void blink_task(__unused void *params) {
     }
 }
 
-void main_task(__unused void *params) {
-    xTaskCreate(blink_task, "BlinkThread",
-                BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
-    char c;
-    while(c = getchar()) {
-        if (c <= 'z' && c >= 'a') putchar(c - 32);
-        else if (c >= 'A' && c <= 'Z') putchar(c + 32);
-        else putchar(c);
-    }
-}
-
 void can_task(__unused void *params) {
     receiver = xQueueCreate(20, sizeof(msg));
     canbus_setup();
     for (;;) {
         if (xQueueReceive(receiver, &msg, portMAX_DELAY) == pdPASS) {
-            printf("ID %d: Receieved Message %s", msg.id, msg.data);
+            printf("Msg 0x%03lx received: %.*s\n",
+                   (unsigned long)msg.id, (int)msg.dlc, (char *)msg.data);
         }
-        vTaskDelay((TickType_t) 1000);
+    }
+}
+
+void main_task(__unused void *params) {
+    xTaskCreate(blink_task, "BlinkThread",
+                BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
+    xTaskCreate(can_task, "CanRXThread",
+                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
+    for (;;) {
+        vTaskSuspend(NULL);
     }
 }
 
@@ -66,8 +63,6 @@ int main( void )
     const char *rtos_name;
     rtos_name = "FreeRTOS";
     TaskHandle_t task;
-    xTaskCreate(main_task, "MainThread",
-                MAIN_TASK_STACK_SIZE, NULL, MAIN_TASK_PRIORITY, &task);
     xTaskCreate(main_task, "MainThread",
                 MAIN_TASK_STACK_SIZE, NULL, MAIN_TASK_PRIORITY, &task);
     vTaskStartScheduler();
