@@ -56,9 +56,8 @@ endfunction()
 add_rtos_target(rtos_rx rtos_rx.c)
 add_rtos_target(rtos_tx rtos_tx.c)
 
+# CAN priority works by msg_id, the lower the msg_id the higher the priority
 add_rtos_target(rtos_both_high rtos_both.c
-    DEFS TX_PRIORITY=4U RX_PRIORITY=4U)
-
-# FIXME: set the actual low priorities you want
+    DEFS MSG_ID=0x400)
 add_rtos_target(rtos_both_low rtos_both.c
-    DEFS TX_PRIORITY=3U RX_PRIORITY=3U)
+    DEFS MSG_ID=0x100)

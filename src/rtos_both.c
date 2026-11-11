@@ -22,6 +22,7 @@ struct can2040_msg msg;
 
 #define MAIN_TASK_PRIORITY      ( tskIDLE_PRIORITY + 1UL )
 #define BLINK_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2UL )
+#define CAN_TASK_PRIORITY         ( tskIDLE_PRIORITY + 3UL )
 
 #define MAIN_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
 #define BLINK_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
@@ -38,11 +39,10 @@ void blink_task(__unused void *params) {
 void can_task_tx(__unused void *params) {
     receiver = xQueueCreate(20, sizeof(msg));
     canbus_setup();
-    msg.id = 0;
+    msg.id = MSG_ID;
     msg.dlc = 8; // 8 bytes means 8 characters
     memcpy(msg.data, "HI PICO!", 8);
     for (;;) {
-        (msg.id)++;
         can_send(&msg);
         vTaskDelay((TickType_t) 1000);
     }
@@ -63,9 +63,9 @@ void main_task(__unused void *params) {
     xTaskCreate(blink_task, "BlinkThread",
                 BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
     xTaskCreate(can_task_tx, "CanTXThread",
-                MAIN_TASK_STACK_SIZE, NULL, TX_PRIORITY, NULL);
+                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
     xTaskCreate(can_task_rx, "CanRXThread",
-                MAIN_TASK_STACK_SIZE, NULL, RX_PRIORITY, NULL);
+                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
     for (;;) {
         vTaskSuspend(NULL);
     }
