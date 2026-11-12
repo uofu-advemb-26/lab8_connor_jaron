@@ -47,7 +47,7 @@ void can_task_tx(__unused void *params) {
             vTaskDelay((TickType_t) 1000);
         }
         else {
-            can_send(&msg);
+            while(can_send(&msg) == 0);
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));  // sleep until one finishes  
         }
     }
