@@ -16,12 +16,8 @@ static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *
     if (notify == CAN2040_NOTIFY_RX && receiver != NULL) {
         xQueueSendFromISR(receiver, msg, &woken);
     }
-    if (notify == CAN2040_NOTIFY_TX && tx_task != NULL) {
-        vTaskNotifyGiveFromISR(tx_task, &woken);
-    }
-
-    //switch back to rx or tx task if it unblocked them
-    portYIELD_FROM_ISR(woken);
+    //switch back to rx if it unblocked
+   portYIELD_FROM_ISR(woken);
 }
 
 static void PIOx_IRQHandler(void)
@@ -37,8 +33,7 @@ int can_send(struct can2040_msg *msg) {
 void canbus_setup(void)
 {
     uint32_t pio_num = 0;
-    uint32_t sys_clock = 125000000, bitrate = 500000;
-    uint32_t gpio_rx = 4, gpio_tx = 5;
+    uint32_t sys_clock = 125000000, bitrate = 125000; 
 
     // Setup canbus
     can2040_setup(&cbus, pio_num);

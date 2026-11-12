@@ -6,12 +6,12 @@ On the oscilloscope we observed the CAN frames being sent on the TX line and bei
 
 ## Activity 2
 
-We observed the low priority Pico receiving the high priority message continuously, and the high priority Pico never received any low priority messages. On the oscilloscope, the RX lines on both transceivers and the TX line on the high priority Pico showed continuous back to back CAN frames, about one every 200 microseconds. The TX line on the low priority Pico did not show full frames. It only showed short pulses in every frame slot, from the ACK bit it sends for each high priority frame and from it trying to start its own frame and losing arbitration on the first ID bit. Even though the low priority Pico only queues a message once per second, that message stays queued and is retried at every gap between frames, so it never gets onto the bus.
+We observed the low priority Pico receiving the high priority message continuously, and the high priority Pico never received any low priority messages. On the oscilloscope, the RX lines on both transceivers and the TX line on the high priority Pico showed continuous back to back CAN frames, about one every 200 microseconds. The TX line on the low priority Pico did not show full frames. It only showed short pulses in every frame slot, which we're guesssing is from the queued message losing arbitration on the first few bits every time.
 
 ## Activity 2 (part 2)
 
-We added a short busy wait loop of 100 iterations between the high priority sends so the bus would have small gaps. With this, the low priority messages got through most of the time at about once per second. Sometimes there was a longer delay followed by two low priority messages arriving close together. This happens when the low priority frame misses a gap and loses arbitration again, so the next second's message gets queued behind it and both are sent once a gap opens up. On the oscilloscope, the TX line on the low priority Pico now showed full CAN frames about every second, and the TX line on the high priority Pico still showed full CAN frames continuously.
+We added a busy wait after each send on the high priority (babbling) Pico and slowly increased it. For this part we slowed down the CAN bus to 125 kbit/s to allow for long micro second wait times to not immediately give room for the low priority queue to win a frame
 
-We also tried a wait loop of 50 iterations. The behavior was pretty much the same, with the low priority messages still getting through at about once per second, but some of the delays were a little longer. The oscilloscope showed the same behavior as with 100 iterations.
+At 0 through 500 microseconds the low priority Pico was still starved and no low priority messages got through. This is because the high priority Pico was queuing frames faster than the bus could send them, so there was always a high priority frame waiting and it won arbitration every time.
 
-At 10 iterations the same behavior was observed.
+At 1000 microseconds the low priority messages were consistently received every second. Suggesting that the high priority Pico left the bus idle long enough for the low priority frame to win the bus consistently.

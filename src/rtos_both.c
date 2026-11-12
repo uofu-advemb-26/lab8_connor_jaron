@@ -22,10 +22,11 @@ bool on = false;
 
 #define MAIN_TASK_PRIORITY      ( tskIDLE_PRIORITY + 1UL )
 #define BLINK_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2UL )
-#define CAN_TASK_PRIORITY         ( tskIDLE_PRIORITY + 3UL )
+#define CAN_TASK_PRIORITY       ( tskIDLE_PRIORITY + 3UL )
 
 #define MAIN_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
 #define BLINK_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
+
 
 void blink_task(__unused void *params) {
     hard_assert(cyw43_arch_init() == PICO_OK);
@@ -42,13 +43,14 @@ void can_task_tx(__unused void *params) {
     msg.dlc = 8; // 8 bytes means 8 characters
     memcpy(msg.data, "HI PICO!", 8);
     for (;;) {
+        // low priority message ID
         if (MSG_ID == 0x400) {
             can_send(&msg);
             vTaskDelay((TickType_t) 1000);
         }
         else {
-            while(can_send(&msg) == 0);
-            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));  // sleep until one finishes  
+            can_send(&msg);
+            busy_wait_us(1000);
         }
     }
 }
@@ -69,8 +71,15 @@ void main_task(__unused void *params) {
     canbus_setup();
     xTaskCreate(blink_task, "BlinkThread",
                 BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
-    xTaskCreate(can_task_tx, "CanTXThread",
-                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, &tx_task);
+    
+    // Low priority pico should have high priority task so it immediately executes
+    if (MSG_ID == 0x400)
+        xTaskCreate(can_task_tx, "CanTXThread",
+                    MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
+    else
+        xTaskCreate(can_task_tx, "CanTXThread",
+                    MAIN_TASK_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, NULL);
+
     xTaskCreate(can_task_rx, "CanRXThread",
                 MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
     for (;;) {
