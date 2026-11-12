@@ -58,6 +58,6 @@ add_rtos_target(rtos_tx rtos_tx.c)
 
 # CAN priority works by msg_id, the lower the msg_id the higher the priority
 add_rtos_target(rtos_both_high rtos_both.c
-    DEFS MSG_ID=0x400)
-add_rtos_target(rtos_both_low rtos_both.c
     DEFS MSG_ID=0x100)
+add_rtos_target(rtos_both_low rtos_both.c
+    DEFS MSG_ID=0x400)

@@ -5,6 +5,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -18,7 +19,6 @@
 
 int count = 0;
 bool on = false;
-struct can2040_msg msg;
 
 #define MAIN_TASK_PRIORITY      ( tskIDLE_PRIORITY + 1UL )
 #define BLINK_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2UL )
@@ -37,20 +37,24 @@ void blink_task(__unused void *params) {
 }
 
 void can_task_tx(__unused void *params) {
-    receiver = xQueueCreate(20, sizeof(msg));
-    canbus_setup();
+    struct can2040_msg msg;   // TX's own copy, the RX task can't overwrite it
     msg.id = MSG_ID;
     msg.dlc = 8; // 8 bytes means 8 characters
     memcpy(msg.data, "HI PICO!", 8);
     for (;;) {
-        can_send(&msg);
-        vTaskDelay((TickType_t) 1000);
+        if (MSG_ID == 0x400) {
+            can_send(&msg);
+            vTaskDelay((TickType_t) 1000);
+        }
+        else {
+            while (can_send(&msg) == 0);
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));  // sleep until one finishes  
+        }
     }
 }
 
 void can_task_rx(__unused void *params) {
-    receiver = xQueueCreate(20, sizeof(msg));
-    canbus_setup();
+    struct can2040_msg msg;   // RX's own copy for received frames
     for (;;) {
         if (xQueueReceive(receiver, &msg, portMAX_DELAY) == pdPASS) {
             printf("Msg 0x%03lx received: %.*s\n",
@@ -60,10 +64,13 @@ void can_task_rx(__unused void *params) {
 }
 
 void main_task(__unused void *params) {
+    // Create the queue and start CAN exactly once, before either task uses them
+    receiver = xQueueCreate(20, sizeof(struct can2040_msg));
+    canbus_setup();
     xTaskCreate(blink_task, "BlinkThread",
                 BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
     xTaskCreate(can_task_tx, "CanTXThread",
-                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
+                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, &tx_task);
     xTaskCreate(can_task_rx, "CanRXThread",
                 MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
     for (;;) {

@@ -1,6 +1,8 @@
 #include <can.h>
 
-QueueHandle_t receiver = NULL;   // the one definition; can.h has the extern declaration
+// Both are extern definitions
+QueueHandle_t receiver = NULL;  
+TaskHandle_t tx_task = NULL;
 
 static struct can2040 cbus;
 static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg);
@@ -8,14 +10,18 @@ static void PIOx_IRQHandler(void);
 
 static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg)
 {
+    BaseType_t woken = pdFALSE;
+
     // Ignore TX and ERR notifications, and skip if no queue was created
     if (notify == CAN2040_NOTIFY_RX && receiver != NULL) {
-        BaseType_t woken = pdFALSE;
         xQueueSendFromISR(receiver, msg, &woken);
-        
-        //switch back to rx task if it unblocked xQueueReceive
-        portYIELD_FROM_ISR(woken); 
     }
+    if (notify == CAN2040_NOTIFY_TX && tx_task != NULL) {
+        vTaskNotifyGiveFromISR(tx_task, &woken);
+    }
+
+    //switch back to rx or tx task if it unblocked them
+    portYIELD_FROM_ISR(woken);
 }
 
 static void PIOx_IRQHandler(void)
@@ -23,9 +29,9 @@ static void PIOx_IRQHandler(void)
     can2040_pio_irq_handler(&cbus);
 }
 
-void can_send(struct can2040_msg *msg) {
+int can_send(struct can2040_msg *msg) {
     if (can2040_check_transmit(&cbus) != 0) {
-        can2040_transmit(&cbus, msg);
+        return can2040_transmit(&cbus, msg);
     }
 }
 
