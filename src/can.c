@@ -29,10 +29,9 @@ static void PIOx_IRQHandler(void)
     can2040_pio_irq_handler(&cbus);
 }
 
+// Returns 0 if the frame was queued, -1 if can2040's 4-slot TX queue is full
 int can_send(struct can2040_msg *msg) {
-    if (can2040_check_transmit(&cbus) != 0) {
-        return can2040_transmit(&cbus, msg);
-    }
+    return can2040_transmit(&cbus, msg);   // can2040_transmit already checks for space
 }
 
 void canbus_setup(void)
