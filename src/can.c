@@ -33,7 +33,8 @@ int can_send(struct can2040_msg *msg) {
 void canbus_setup(void)
 {
     uint32_t pio_num = 0;
-    uint32_t sys_clock = 125000000, bitrate = 125000; 
+    uint32_t sys_clock = 125000000, bitrate = 125000;
+    uint32_t gpio_rx = 4, gpio_tx = 5;
 
     // Setup canbus
     can2040_setup(&cbus, pio_num);
