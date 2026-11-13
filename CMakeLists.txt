@@ -37,7 +37,15 @@ if(DEFINED ENV{OPENOCD_PATH})
     set(OPENOCD_PATH $ENV{OPENOCD_PATH})
 endif()
 
-set(CAN_PATH lib/can2040)
+if (DEFINED CAN_PATH)
+# Already defined, e.g. -D flag
+elseif(DEFINED ENV{CAN2040_PATH})
+# Defined in an environment variable (the CI/CD workflow sets this)
+    set(CAN_PATH $ENV{CAN2040_PATH})
+else()
+# Default to the submodule
+    set(CAN_PATH lib/can2040)
+endif()
 
 # ====================================================================================
 cmake_minimum_required(VERSION 3.13)
