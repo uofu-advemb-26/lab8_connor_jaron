@@ -54,10 +54,10 @@ jobs:
         shell: bash
         # Flash each program to the same Pico one after another
         run: |
-          cmake --build ./build --target flash_rtos_rx
+          cmake --build ./build --target openocd_flash_rtos_rx
           sleep 3
-          cmake --build ./build --target flash_rtos_tx
+          cmake --build ./build --target openocd_flash_rtos_tx
           sleep 3
-          cmake --build ./build --target flash_rtos_both_high
+          cmake --build ./build --target openocd_flash_rtos_both_high
           sleep 3
-          cmake --build ./build --target flash_rtos_both_low  
+          cmake --build ./build --target openocd_flash_rtos_both_low  
