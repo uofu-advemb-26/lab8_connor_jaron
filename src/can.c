@@ -1,13 +1,23 @@
-#include <can2040.h>
-#include <hardware/regs/intctrl.h>
-#include <stdio.h>
-#include <pico/stdlib.h>
+#include <can.h>
+
+// Both are extern definitions
+QueueHandle_t receiver = NULL;  
+TaskHandle_t tx_task = NULL;
 
 static struct can2040 cbus;
+static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg);
+static void PIOx_IRQHandler(void);
 
 static void can2040_cb(struct can2040 *cd, uint32_t notify, struct can2040_msg *msg)
 {
-    printf("ID %d: Receieved Message", msg->id);
+    BaseType_t woken = pdFALSE;
+
+    // Ignore TX and ERR notifications, and skip if no queue was created
+    if (notify == CAN2040_NOTIFY_RX && receiver != NULL) {
+        xQueueSendFromISR(receiver, msg, &woken);
+    }
+    //switch back to rx if it unblocked
+   portYIELD_FROM_ISR(woken);
 }
 
 static void PIOx_IRQHandler(void)
@@ -15,10 +25,15 @@ static void PIOx_IRQHandler(void)
     can2040_pio_irq_handler(&cbus);
 }
 
+// Returns 0 if the frame was queued, -1 if can2040's 4-slot TX queue is full
+int can_send(struct can2040_msg *msg) {
+    return can2040_transmit(&cbus, msg);   // can2040_transmit already checks for space
+}
+
 void canbus_setup(void)
 {
     uint32_t pio_num = 0;
-    uint32_t sys_clock = 125000000, bitrate = 500000;
+    uint32_t sys_clock = 125000000, bitrate = 125000;
     uint32_t gpio_rx = 4, gpio_tx = 5;
 
     // Setup canbus

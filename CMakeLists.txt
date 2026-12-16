@@ -37,6 +37,16 @@ if(DEFINED ENV{OPENOCD_PATH})
     set(OPENOCD_PATH $ENV{OPENOCD_PATH})
 endif()
 
+if (DEFINED CAN_PATH)
+# Already defined, e.g. -D flag
+elseif(DEFINED ENV{CAN2040_PATH})
+# Defined in an environment variable (the CI/CD workflow sets this)
+    set(CAN_PATH $ENV{CAN2040_PATH})
+else()
+# Default to the submodule
+    set(CAN_PATH lib/can2040)
+endif()
+
 # ====================================================================================
 cmake_minimum_required(VERSION 3.13)
 
@@ -52,6 +62,9 @@ include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
 
 # This imports the library configuration for FreeRTOS
 include(${FREERTOS_PATH}/portable/ThirdParty/GCC/RP2040/FreeRTOS_Kernel_import.cmake)
+
+#can2040 library include
+include(${CAN_PATH}/can2040.cmake)
 
 # This sets up the unity library. They don't provide a library export, so it's defined locally.
 include(unity.cmake)

@@ -8,6 +8,9 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "can2040.h"
+#include <queue.h>
+#include "can.h"
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
@@ -15,9 +18,12 @@
 
 int count = 0;
 bool on = false;
+struct can2040_msg msg;
 
 #define MAIN_TASK_PRIORITY      ( tskIDLE_PRIORITY + 1UL )
 #define BLINK_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2UL )
+#define CAN_TASK_PRIORITY       ( tskIDLE_PRIORITY + 3UL )
+
 #define MAIN_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
 #define BLINK_TASK_STACK_SIZE configMINIMAL_STACK_SIZE
 
@@ -30,14 +36,24 @@ void blink_task(__unused void *params) {
     }
 }
 
+void can_task(__unused void *params) {
+    receiver = xQueueCreate(20, sizeof(msg));
+    canbus_setup();
+    for (;;) {
+        if (xQueueReceive(receiver, &msg, portMAX_DELAY) == pdPASS) {
+            printf("Msg 0x%03lx received: %.*s\n",
+                   (unsigned long)msg.id, (int)msg.dlc, (char *)msg.data);
+        }
+    }
+}
+
 void main_task(__unused void *params) {
     xTaskCreate(blink_task, "BlinkThread",
                 BLINK_TASK_STACK_SIZE, NULL, BLINK_TASK_PRIORITY, NULL);
-    char c;
-    while(c = getchar()) {
-        if (c <= 'z' && c >= 'a') putchar(c - 32);
-        else if (c >= 'A' && c <= 'Z') putchar(c + 32);
-        else putchar(c);
+    xTaskCreate(can_task, "CanRXThread",
+                MAIN_TASK_STACK_SIZE, NULL, CAN_TASK_PRIORITY, NULL);
+    for (;;) {
+        vTaskSuspend(NULL);
     }
 }
 
